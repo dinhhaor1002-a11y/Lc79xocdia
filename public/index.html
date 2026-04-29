@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Tele68 Chẵn Lẻ - Auto Predictor</title>
+    <style>
+      :root {
+        --bg: #0b0f17;
+        --card: #131a26;
+        --border: #1f2a3a;
+        --text: #e6edf6;
+        --muted: #8a98ad;
+        --chan: #3b82f6;
+        --le: #ef4444;
+        --good: #22c55e;
+        --warn: #f59e0b;
+        --hup: #ec4899;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+          Roboto, sans-serif;
+        line-height: 1.4;
+      }
+      header {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      h1 { font-size: 18px; margin: 0; }
+      .status { font-size: 12px; color: var(--muted); }
+      main {
+        padding: 16px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 16px;
+        max-width: 1400px;
+        margin: 0 auto;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
+      }
+      .card h2 {
+        font-size: 14px;
+        margin: 0 0 12px;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .pred-big {
+        font-size: 56px;
+        font-weight: 800;
+        text-align: center;
+        padding: 16px 0;
+      }
+      .pred-big.chan { color: var(--chan); }
+      .pred-big.le { color: var(--le); }
+      .badge {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .badge.HUP { background: var(--good); color: #052e16; animation: pulse 1.2s infinite; }
+      .badge.TOT { background: var(--warn); color: #2a1a05; }
+      .badge.THUONG { background: #374151; color: #d1d5db; }
+      .badge-dao {
+        display: inline-block; margin-left: 6px; padding: 4px 10px;
+        border-radius: 999px; font-size: 12px; font-weight: 700;
+        background: var(--hup); color: #fff;
+      }
+      .conf-wrap { margin-top: 14px; }
+      .conf-head {
+        display: flex; justify-content: space-between; align-items: baseline;
+        font-size: 12px; color: var(--muted); text-transform: uppercase;
+        letter-spacing: 0.06em; margin-bottom: 6px;
+      }
+      .conf-head .pct { font-size: 20px; font-weight: 800; color: var(--text); }
+      .conf-head .lbl {
+        font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 700;
+      }
+      .conf-head .lbl.high { background: var(--good); color: #052e16; }
+      .conf-head .lbl.mid  { background: var(--warn); color: #2a1a05; }
+      .conf-head .lbl.low  { background: #4b5563; color: #e5e7eb; }
+      .conf-bar {
+        width: 100%; height: 10px; background: #1f2a3a; border-radius: 999px; overflow: hidden;
+      }
+      .conf-bar-fill {
+        height: 100%; border-radius: 999px;
+        background: linear-gradient(90deg, var(--le) 0%, var(--warn) 50%, var(--good) 100%);
+        transition: width 0.4s ease;
+      }
+      .conf-detail {
+        display: grid; grid-template-columns: repeat(5, 1fr);
+        gap: 6px; margin-top: 8px; font-size: 11px;
+      }
+      .conf-detail div {
+        background: #0e1622; border: 1px solid var(--border);
+        border-radius: 6px; padding: 6px 4px; text-align: center;
+      }
+      .conf-detail div span:first-child {
+        display: block; color: var(--muted); font-size: 10px; text-transform: uppercase;
+      }
+      .conf-detail div span:last-child {
+        font-weight: 700; color: var(--text); font-size: 13px;
+      }
+      @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.55; }
+      }
+      .reason { color: var(--muted); font-size: 13px; text-align: center; margin-top: 6px; }
+      .meta-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+        margin-top: 12px;
+        font-size: 13px;
+      }
+      .meta-grid div span:first-child {
+        display: block;
+        color: var(--muted);
+        font-size: 11px;
+        text-transform: uppercase;
+      }
+      .meta-grid div span:last-child {
+        font-weight: 700;
+        font-size: 16px;
+      }
+      table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      th, td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+      th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+      tr:hover td { background: rgba(255,255,255,0.03); }
+      .tag-chan { color: var(--chan); font-weight: 700; }
+      .tag-le { color: var(--le); font-weight: 700; }
+      .tag-hit { color: var(--good); }
+      .tag-miss { color: var(--le); }
+      .row {
+        display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      }
+      .pill {
+        display: inline-block; min-width: 28px; text-align: center;
+        padding: 2px 6px; border-radius: 6px; font-weight: 700; font-size: 11px;
+      }
+      .pill.chan { background: rgba(59,130,246,0.18); color: var(--chan); }
+      .pill.le   { background: rgba(239,68,68,0.18); color: var(--le); }
+      footer {
+        text-align: center; color: var(--muted); font-size: 12px; padding: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Tele68 Chẵn/Lẻ — Auto Predictor</h1>
+      <div class="status" id="status">đang tải…</div>
+    </header>
+
+    <main>
+      <section class="card" id="card-pred">
+        <h2>Dự đoán phiên tiếp theo</h2>
+        <div class="pred-big" id="pred-value">--</div>
+        <div style="text-align:center">
+          <span class="badge THUONG" id="pred-badge">--</span>
+          <span class="badge-dao" id="pred-dao" hidden>🔄 ĐẢO</span>
+        </div>
+        <div class="reason" id="pred-reason"></div>
+
+        <div class="conf-wrap">
+          <div class="conf-head">
+            <span>Độ tin cậy</span>
+            <span><span class="pct" id="conf-pct">--</span> <span class="lbl low" id="conf-lbl">--</span></span>
+          </div>
+          <div class="conf-bar"><div class="conf-bar-fill" id="conf-fill" style="width:0%"></div></div>
+          <div class="conf-detail" id="conf-detail">
+            <div><span>Acc</span><span id="cd-acc">--</span></div>
+            <div><span>Mẫu</span><span id="cd-sample">--</span></div>
+            <div><span>Ổn định</span><span id="cd-stab">--</span></div>
+            <div><span>Đồng thuận</span><span id="cd-agr">--</span></div>
+            <div><span>Momentum</span><span id="cd-mom">--</span></div>
+          </div>
+        </div>
+
+        <div class="meta-grid">
+          <div><span>Thuật toán</span><span id="best-name">--</span></div>
+          <div><span>Độ chính xác</span><span id="best-acc">--</span></div>
+          <div><span>Chuỗi sai max</span><span id="best-miss">--</span></div>
+          <div><span>Đang sai liên tiếp</span><span id="best-cur">--</span></div>
+        </div>
+
+        <div style="margin-top:14px">
+          <div style="color:var(--muted); font-size:11px; text-transform:uppercase; margin-bottom:6px;">
+            10 phiên gần nhất (mới → cũ)
+          </div>
+          <div class="row" id="last10"></div>
+        </div>
+
+        <div style="margin-top:14px" id="voters-block" hidden>
+          <div style="color:var(--muted); font-size:11px; text-transform:uppercase; margin-bottom:6px;">
+            Thành viên vote (ensemble)
+          </div>
+          <table>
+            <thead><tr><th>Tên</th><th>Đoán</th><th>Acc gần</th><th>Trọng số</th></tr></thead>
+            <tbody id="voters-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Bảng xếp hạng thuật toán</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>Tên</th><th>Acc</th><th>MissMax</th><th>HitMax</th><th>N</th>
+            </tr>
+          </thead>
+          <tbody id="alg-body"></tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <h2>Lịch sử phiên (kết quả thật)</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:10px">
+          <div style="font-size:13px;color:var(--muted)">
+            Đang lưu <strong id="sess-count" style="color:#fff">--</strong> /
+            <strong id="sess-max" style="color:#fff">--</strong> phiên
+            <span style="margin-left:10px">(C: <strong id="sess-c" style="color:var(--chan)">--</strong> ·
+            L: <strong id="sess-l" style="color:var(--le)">--</strong>)</span>
+          </div>
+          <div>
+            <label style="font-size:12px;color:var(--muted);margin-right:6px">Hiện</label>
+            <select id="sess-limit" style="background:#0f1626;color:#e5e7eb;border:1px solid #1f2937;border-radius:6px;padding:6px 8px">
+              <option value="50">50 gần nhất</option>
+              <option value="200" selected>200 gần nhất</option>
+              <option value="1000">1000 gần nhất</option>
+              <option value="6000">Tất cả</option>
+            </select>
+          </div>
+        </div>
+        <div style="max-height:380px;overflow:auto;border:1px solid #1f2937;border-radius:8px">
+          <table>
+            <thead style="position:sticky;top:0;background:#0f1626">
+              <tr>
+                <th>#</th><th>ID phiên</th><th>Kết quả</th><th>Xí ngầu</th>
+              </tr>
+            </thead>
+            <tbody id="sess-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Lịch sử dự đoán</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Phiên</th><th>Đoán</th><th>Thực tế</th><th>KQ</th><th>Đảo?</th><th>Tin cậy</th><th>Thuật toán</th>
+            </tr>
+          </thead>
+          <tbody id="pred-body"></tbody>
+        </table>
+      </section>
+    </main>
+
+    <footer id="footer">--</footer>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const fmt = (n, d = 2) => (n == null ? "--" : Number(n).toFixed(d));
+
+      function pillHtml(v) {
+        if (v === "chan") return '<span class="pill chan">C</span>';
+        if (v === "le") return '<span class="pill le">L</span>';
+        return '<span class="pill">?</span>';
+      }
+      function nameHtml(v) {
+        if (v === "chan") return '<span class="tag-chan">CHẴN</span>';
+        if (v === "le") return '<span class="tag-le">LẺ</span>';
+        return "--";
+      }
+
+      function diceHtml(d) {
+        const c = d === "do" ? "#ef4444" : d === "trang" ? "#e5e7eb" : "#6b7280";
+        const txt = d === "do" ? "Đ" : d === "trang" ? "T" : "?";
+        return `<span style="display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;border-radius:4px;background:${c};color:#000;font-size:10px;font-weight:700;margin-right:2px">${txt}</span>`;
+      }
+
+      async function loadSessions() {
+        const limit = $("sess-limit").value;
+        try {
+          const r = await fetch("/api/sessions?limit=" + limit).then(r => r.json());
+          $("sess-count").textContent = r.total;
+          $("sess-max").textContent = r.max;
+          let cChan = 0, cLe = 0;
+          for (const s of r.list) (s.resultTruyenThong === "chan" ? cChan++ : cLe++);
+          $("sess-c").textContent = cChan;
+          $("sess-l").textContent = cLe;
+          $("sess-body").innerHTML = r.list.map((s, i) => `
+            <tr>
+              <td style="color:var(--muted);font-size:11px">${i + 1}</td>
+              <td style="font-family:monospace;font-size:11px">${s.id}</td>
+              <td>${nameHtml(s.resultTruyenThong)}</td>
+              <td>${(s.dices || []).map(diceHtml).join("")}</td>
+            </tr>
+          `).join("");
+        } catch (e) { console.error("loadSessions", e); }
+      }
+
+      async function refresh() {
+        try {
+          const [h, p, a, plog] = await Promise.all([
+            fetch("/api/health").then(r => r.json()),
+            fetch("/api/predict").then(r => r.json()),
+            fetch("/api/algorithms").then(r => r.json()),
+            fetch("/api/predictions").then(r => r.json()),
+          ]);
+
+          $("status").textContent =
+            `${h.sessions}/6000 phiên · cập nhật ${h.lastFetchAt ? new Date(h.lastFetchAt).toLocaleTimeString() : "--"}` +
+            (h.lastFetchOk ? "" : " · LỖI: " + (h.lastFetchError || ""));
+          $("footer").textContent =
+            `Tự động fetch mỗi vài giây · Tối đa 6000 phiên · Auto-pick thuật toán theo chuỗi sai nhỏ nhất`;
+
+          if (p.ready) {
+            const v = p.prediction;
+            $("pred-value").textContent = v === "chan" ? "CHẴN" : v === "le" ? "LẺ" : "--";
+            $("pred-value").className = "pred-big " + (v || "");
+            const badge = $("pred-badge");
+            const lbl = p.priority === "HUP" ? "🔥 HÚP" : p.priority === "TOT" ? "TỐT" : "Thường";
+            badge.textContent = lbl;
+            badge.className = "badge " + p.priority;
+            $("pred-dao").hidden = !p.flipped;
+            $("pred-reason").textContent = p.reason;
+            $("best-name").textContent = p.best?.name || "--";
+            $("best-acc").textContent = fmt(p.best?.accuracy * 100, 1) + "%";
+            $("best-miss").textContent = p.best?.maxMissStreak ?? "--";
+            $("best-cur").textContent = p.best?.currentMissStreak ?? "--";
+
+            // Độ tin cậy
+            const conf = p.confidence ?? 0;
+            $("conf-pct").textContent = conf + "%";
+            $("conf-fill").style.width = conf + "%";
+            const lblEl = $("conf-lbl");
+            lblEl.textContent = p.confidenceLabel || "--";
+            lblEl.className = "lbl " + (conf >= 75 ? "high" : conf >= 60 ? "mid" : "low");
+            const cb = p.confidenceBreakdown || {};
+            $("cd-acc").textContent = (cb.accuracy ?? "--") + "%";
+            $("cd-sample").textContent = (cb.sample ?? "--") + "%";
+            $("cd-stab").textContent = (cb.stability ?? "--") + "%";
+            $("cd-agr").textContent = (cb.agreement ?? "--") + "% (" + (cb.agreementCount ?? "0/0") + ")";
+            $("cd-mom").textContent = (cb.momentum ?? "--") + "%";
+            $("last10").innerHTML = (p.last10 || []).map(s => pillHtml(s.result)).join("");
+            const vb = $("voters-block");
+            if (Array.isArray(p.voters) && p.voters.length > 0) {
+              vb.hidden = false;
+              $("voters-body").innerHTML = p.voters.map(v => `
+                <tr>
+                  <td style="font-size:12px">${v.name}</td>
+                  <td>${nameHtml(v.pred)}</td>
+                  <td>${fmt(v.recentAcc * 100, 1)}%</td>
+                  <td>${fmt(v.weight, 3)}</td>
+                </tr>`).join("");
+            } else {
+              vb.hidden = true;
+            }
+          } else {
+            $("pred-value").textContent = "...";
+            $("pred-reason").textContent = p.message || "";
+          }
+
+          if (a.ranked) {
+            $("alg-body").innerHTML = a.ranked.map((r, i) => `
+              <tr>
+                <td>${i + 1}</td>
+                <td>${r.name}</td>
+                <td>${fmt(r.accuracy * 100, 1)}%</td>
+                <td>${r.maxMissStreak}</td>
+                <td>${r.maxHitStreak}</td>
+                <td>${r.total}</td>
+              </tr>
+            `).join("");
+          }
+
+          if (plog.log) {
+            $("pred-body").innerHTML = plog.log.slice(0, 30).map(p => `
+              <tr>
+                <td>${p.atSessionId}</td>
+                <td>${nameHtml(p.predicted)}</td>
+                <td>${p.actualNext ? nameHtml(p.actualNext) : "..."}</td>
+                <td>${p.hit == null ? "..." : (p.hit ? '<span class="tag-hit">✓</span>' : '<span class="tag-miss">✗</span>')}</td>
+                <td>${p.flipped ? "🔄" : ""}</td>
+                <td style="font-size:11px">${p.confidence != null ? p.confidence + "%" : "--"}</td>
+                <td style="font-size:11px;color:var(--muted)">${p.strategy || ""}</td>
+              </tr>
+            `).join("");
+          }
+        } catch (e) {
+          $("status").textContent = "lỗi tải: " + e.message;
+        }
+      }
+      refresh();
+      setInterval(refresh, 3000);
+
+      // Lịch sử phiên: load lúc đầu + refresh chậm hơn (5s) + đổi limit là load ngay
+      loadSessions();
+      setInterval(loadSessions, 5000);
+      $("sess-limit").addEventListener("change", loadSessions);
+    </script>
+  </body>
+</html>
